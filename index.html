@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas WebGIS Interativo | Portfólio Geoespacial</title>
+  <meta name="description" content="WebGIS interativo 3D, diagnóstico hidroambiental, análise espacial em tempo real e dashboard territorial." />
+
+  <!-- MapLibre GL JS -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+
+  <!-- MapLibre GL Compare (Modo Cortina Swipe) -->
+  <link rel="stylesheet" href="https://unpkg.com/@maplibre/maplibre-gl-compare@0.5.0/dist/maplibre-gl-compare.css" />
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-compare@0.5.0/dist/maplibre-gl-compare.js"></script>
+
+  <!-- Turf.js (Análise Espacial & Medições no Cliente) -->
+  <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+
+  <!-- Chart.js Local Estável -->
+  <script src="assets/vendor/chart.min.js"></script>
+
+  <!-- Estilos do Modelo -->
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <!-- LOADING OVERLAY INICIAL -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div class="loading-title">Carregando Atlas Territorial...</div>
+      <div class="loading-sub" id="loading-status">Inicializando motor WebGL e camadas geoespaciais</div>
+    </div>
+  </div>
+
+  <!-- TOPBAR (NO FLUXO FLEX ACIMA DO PALCO -> ZERO SOBREPOSIÇÃO) -->
+  <header class="topbar">
+    <div class="brand">
+      <button id="btn-toggle-sidebar" class="btn btn-icon" title="Abrir/Recolher Painel Analítico" aria-label="Alternar painel">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="brand-logo" title="Geo-Peter Portfólio">GP</div>
+      <div class="brand-text">
+        <h1>
+          <span id="proj-titulo">UGRHI 13 — Tietê-Jacaré</span>
+          <span class="badge-uf" id="proj-uf">SP</span>
+          <span class="badge-portfolio">PORTFÓLIO</span>
+        </h1>
+        <p id="proj-subtitulo">Carregando metadados geodésicos...</p>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <div class="mun-selector-wrap" title="Focar município integrante na bacia">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
+        <select id="select-municipio" class="select-mun">
+          <option value="">Municípios (37)...</option>
+        </select>
+      </div>
+
+      <button id="btn-raiox-mode" class="btn" title="Ativar modo Raio-X Territorial ao clicar no mapa">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2"/></svg>
+        <span>Raio-X</span>
+      </button>
+
+      <button id="btn-toggle-3d" class="btn" title="Ativar Relevo 3D Real (AWS Terrarium DEM)">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+        <span>3D</span>
+      </button>
+
+      <button id="btn-toggle-swipe" class="btn" title="Comparador Deslizante (Antes x Depois)">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
+        <span>Cortina</span>
+      </button>
+
+      <button id="btn-fit-bounds" class="btn" title="Enquadrar Unidade Completa">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <span class="hide-md">Enquadrar</span>
+      </button>
+
+      <button id="btn-screenshot" class="btn" title="Baixar PNG do enquadramento atual">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>
+        <span class="hide-md">PNG</span>
+      </button>
+
+      <button id="btn-about" class="btn btn-primary" title="Metodologia, Arquitetura POQM e Contato">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+        <span class="hide-md">Sobre</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE STAGE (MAPA + SIDEBAR ABAIXO DA TOPBAR, ZERO SOBREPOSIÇÃO) -->
+  <div class="workspace-stage">
+    <!-- SWIPE COMPARISON BANNER -->
+    <div id="swipe-banner" class="swipe-banner hidden">
+      <div class="swipe-banner-left">
+        <span class="dot-live"></span>
+        <span>COMPARADOR: <strong>Satélite</strong> (Esq.) vs <strong>Diagnóstico</strong> (Dir.)</span>
+      </div>
+      <div class="swipe-banner-actions">
+        <select id="swipe-preset" class="select-compact" title="Trocar tema destacado à direita">
+          <option value="current">Camadas Ativas Atuais</option>
+          <option value="mapbiomas">Satélite vs MapBiomas 2025</option>
+          <option value="declividade">Satélite vs Declividade Embrapa</option>
+          <option value="hipsometria">Satélite vs Hipsometria 30m</option>
+          <option value="zaa">Satélite vs Zoneamento ZAA</option>
+          <option value="restricoes">Satélite vs Áreas Protegidas</option>
+        </select>
+        <button id="btn-close-swipe" class="btn btn-primary btn-sm">Encerrar</button>
+      </div>
+    </div>
+
+    <!-- CONTAINER DO COMPARADOR -->
+    <div id="comparison-container" class="comparison-container hidden">
+      <div id="before-map" class="compare-map"></div>
+      <div id="after-map" class="compare-map"></div>
+    </div>
+
+    <!-- MAPA PRINCIPAL -->
+    <div id="map"></div>
+
+    <!-- BADGE DE MUNICÍPIO FOCADO -->
+    <div id="mun-focus-card" class="mun-focus-card hidden">
+      <div class="mun-focus-head">
+        <div>
+          <span class="mun-focus-badge" id="mun-focus-classe">Integrante</span>
+          <h4 id="mun-focus-nome">Município</h4>
+        </div>
+        <button id="btn-clear-mun" class="btn-close-mini" title="Limpar foco municipal">&times;</button>
+      </div>
+      <div class="mun-focus-stats" id="mun-focus-stats"></div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-tabs">
+        <button class="tab-btn active" data-tab="tab-resumo">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+          <span>Resumo</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-camadas">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 4.5-9 4.5-9-4.5L12 3z"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></svg>
+          <span>Camadas</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-diagnostico">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
+          <span>Gráficos</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-tools">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          <span>Raio-X</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: RESUMO & TOURS -->
+      <div class="tab-content active" id="tab-resumo">
+        <div class="hero-card">
+          <div class="hero-kicker">
+            <span id="hero-codigo">UGRHI_13</span>
+            <span class="hero-tag" id="hero-crs">SIRGAS 2000 • UTM 22S</span>
+          </div>
+          <div class="hero-area" id="hero-area-albers">— ha</div>
+          <div class="hero-sub" id="hero-area-sub">Área Geodésica Equivalente (Albers)</div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-title">Vegetação Nativa</span>
+            <span class="kpi-value text-emerald" id="kpi-veg-pct">—%</span>
+            <span class="kpi-desc" id="kpi-veg-ha">MapBiomas 2025</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Áreas Protegidas</span>
+            <span class="kpi-value text-amber" id="kpi-restr-pct">—%</span>
+            <span class="kpi-desc" id="kpi-restr-ha">Líquido (UnaryUnion)</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Relevo ≤ 8%</span>
+            <span class="kpi-value text-cyan" id="kpi-mec-pct">—%</span>
+            <span class="kpi-desc" id="kpi-cota-amp">Amplitude altimétrica</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">População (2022)</span>
+            <span class="kpi-value text-indigo" id="kpi-pop">—</span>
+            <span class="kpi-desc" id="kpi-hidro">Rede BHO6 ANA</span>
+          </div>
+        </div>
+
+        <!-- TOURS GUIADOS 3D -->
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Tours Guiados 3D (Storytelling)</h3>
+            <span class="section-hint">Voo cinemático</span>
+          </div>
+          <div id="tours-list" class="tours-list"></div>
+          <div id="tour-narrativa" class="tour-narrativa hidden"></div>
+        </div>
+
+        <!-- GRÁFICO MAPBIOMAS 2025 -->
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Uso &amp; Cobertura (MapBiomas 2025)</h3>
+            <span class="section-hint">Coleção 11</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartMapBiomas"></canvas>
+          </div>
+          <div id="mapbiomas-mini-list" class="mini-legend-list"></div>
+        </div>
+
+        <!-- GRÁFICO BALANÇO RESTRIÇÕES -->
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Balanço Territorial de Restrições</h3>
+            <span class="section-hint">Sem dupla contagem</span>
+          </div>
+          <div class="chart-wrap chart-wrap-sm">
+            <canvas id="chartRestricoes"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CAMADAS TEMÁTICAS -->
+      <div class="tab-content" id="tab-camadas">
+        <div class="layers-toolbar">
+          <span class="layers-hint">Camadas pesadas carregam sob demanda ao ativar.</span>
+          <button id="btn-reset-layers" class="btn btn-sm">Padrão</button>
+        </div>
+        <div id="layers-container"></div>
+      </div>
+
+      <!-- TAB 3: GRÁFICOS & DIAGNÓSTICO INTEGRADO -->
+      <div class="tab-content" id="tab-diagnostico">
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Declividade (Classes Embrapa)</h3>
+            <span class="section-hint">Copernicus 30m</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartDeclividade"></canvas>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Aquíferos &amp; Zoneamento (ZAA)</h3>
+            <span class="section-hint">IG/DAEE &amp; SEMIL</span>
+          </div>
+          <div class="chart-wrap chart-wrap-sm">
+            <canvas id="chartAquiferos"></canvas>
+          </div>
+          <div id="zaa-bars" class="zaa-bars"></div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Pedologia &amp; Litoestratigrafia</h3>
+            <span class="section-hint">Rossi 2017 &amp; CPRM</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartSolos"></canvas>
+          </div>
+          <div id="geologia-list" class="mini-legend-list"></div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Morfometria Fluvial (Tema 14)</h3>
+            <span class="section-hint">Horton / Miller</span>
+          </div>
+          <div id="morfometria-grid" class="morfo-grid"></div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Principais Áreas Protegidas</h3>
+            <span class="section-hint" id="restr-count-lbl">—</span>
+          </div>
+          <div id="restricoes-lista" class="restr-lista"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: RAIO-X PONTUAL & MEDIÇÕES -->
+      <div class="tab-content" id="tab-tools">
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Raio-X Territorial Pontual</h3>
+            <span class="section-hint">Clique no mapa</span>
+          </div>
+          <p class="tool-desc">
+            Ative o <strong>Raio-X Pontual</strong> e clique em qualquer ponto da bacia para cruzar em tempo real Município, MapBiomas 2025, Declividade, Aquífero, Geologia, Geomorfologia, Solo, ZAA e Restrições.
+          </p>
+          <div class="tool-btn-row">
+            <button id="btn-raiox-panel" class="btn btn-primary">Ativar Raio-X</button>
+            <button id="btn-raiox-preload" class="btn" title="Pré-carregar todas as camadas temáticas para resposta instantânea">Pré-carregar Bases</button>
+          </div>
+          <div id="raiox-output" class="raiox-output">
+            <div class="raiox-placeholder">
+              Nenhum ponto inspecionado ainda. Ative o Raio-X e clique sobre o mapa.
+            </div>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-header">
+            <h3>Medições Geodésicas (Turf.js)</h3>
+          </div>
+          <p class="tool-desc">Trace linhas ou polígonos diretamente no mapa para medir distâncias e áreas em hectares.</p>
+          <div class="tool-btn-row">
+            <button id="btn-measure-distance" class="btn">Distância</button>
+            <button id="btn-measure-area" class="btn">Área (ha)</button>
+            <button id="btn-clear-measure" class="btn btn-danger">Limpar</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- BASEMAP SWITCHER -->
+    <nav class="basemap-switcher" aria-label="Mapas de Fundo">
+      <button class="basemap-btn active" data-style="sat">Satélite</button>
+      <button class="basemap-btn" data-style="dark">Escuro</button>
+      <button class="basemap-btn" data-style="light">Claro</button>
+      <button class="basemap-btn" data-style="osm">Ruas (OSM)</button>
+    </nav>
+
+    <!-- TOAST DE MEDIÇÃO / STATUS -->
+    <div class="measurement-toast hidden" id="measure-toast">
+      <span id="measure-result">Clique no mapa para iniciar...</span>
+    </div>
+  </div> <!-- /.workspace-stage -->
+
+  <!-- MODAL SOBRE / PORTFÓLIO -->
+  <div id="about-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge-portfolio">ARQUITETURA &amp; METODOLOGIA</span>
+          <h2 id="modal-titulo">Atlas WebGIS — Portfólio Técnico</h2>
+        </div>
+        <button id="btn-close-modal" class="btn-close-mini">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <p>
+          Aplicação <strong>Zero-Build / Zero-Token</strong> desenvolvida como modelo reutilizável de entrega cartográfica e inteligência territorial, integrando o fluxo <strong>QGIS 3.44 LTR + GDAL/OGR (POQM) + Python</strong> diretamente para publicação estática no <strong>GitHub Pages</strong>.
+        </p>
+        <div class="modal-grid">
+          <div class="modal-block">
+            <h4>Pilha Tecnológica</h4>
+            <ul>
+              <li><strong>MapLibre GL JS:</strong> Renderização WebGL vetorial e matricial sem chaves proprietárias.</li>
+              <li><strong>AWS Terrarium DEM:</strong> Terreno 3D real em malha de elevação.</li>
+              <li><strong>Turf.js + Canvas Sampling:</strong> Cruzamento espacial e leitura de pixel MapBiomas/Declividade no cliente.</li>
+              <li><strong>Chart.js 4:</strong> Painel analítico com indicadores auditados.</li>
+            </ul>
+          </div>
+          <div class="modal-block">
+            <h4>Fontes Oficiais Integradas</h4>
+            <ul>
+              <li>Divisor &amp; Aquíferos: DAEE / SP Águas &amp; IG (2007)</li>
+              <li>Hidrografia BHO6 &amp; Reservatórios: ANA / IDESP</li>
+              <li>Municípios, Censo 2022 &amp; Geomorfologia: IBGE</li>
+              <li>MDE 30m: Copernicus GLO-30 • Uso 2025: MapBiomas Col. 11</li>
+              <li>Pedologia: Rossi (2017) • Geologia: SGB/CPRM</li>
+              <li>Áreas Protegidas &amp; ZAA: SEMIL-SP / FF / INCRA / IPHAN</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-footer-info" id="modal-autor-info"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
